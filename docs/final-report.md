@@ -294,7 +294,9 @@ running instance from outside.
 
 ## 14. Lessons learned
 
-*To be completed by the author.*
+- Lesson 1: merging a PR only changes its target branch.
+- Lesson 2: the fix returns only the position and reason of an error, never the input.
+- Lesson 3: the trace check now looks for llm_call, but screenshots still need to be looked at.
 
 ## 15. Conclusion
 
