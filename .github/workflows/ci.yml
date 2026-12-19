@@ -49,13 +49,16 @@ jobs:
           for i in $(seq 20); do bash scripts/smoke_test.sh >/dev/null; sleep 1; done
           sleep 15
           curl -fsS localhost:8000/metrics > evidence/metrics.txt
-          docker compose logs --no-log-prefix api | tail -n 50 > evidence/sample-logs.txt
+          docker compose logs --no-log-prefix api | tail -n 100 > evidence/sample-logs.txt
+          bash scripts/smoke_test.sh >/dev/null; sleep 8
+          docker compose logs --no-log-prefix api | tail -n 100 > evidence/sample-logs.txt
           curl -fsS "localhost:16686/api/v3/operations?service=log-analyzer" > evidence/jaeger-operations.json
           grep -q llm_call evidence/jaeger-operations.json
           docker images > evidence/images.txt
           shot() { timeout 90 google-chrome --headless=new --window-size=1600,1200 --virtual-time-budget=20000 --screenshot="evidence/$1.png" "$2" || true; }
           shot grafana "http://localhost:3000/d/log-analyzer?kiosk&from=now-5m&to=now"
-          shot jaeger "http://localhost:16686/search?service=log-analyzer"
+          id=$(grep '"/analyze", "status": 200' evidence/sample-logs.txt | tail -n 1 | sed -E 's/.*"trace_id": "([0-9a-f]+)".*/\1/')
+          shot jaeger "http://localhost:16686/trace/$id"
           shot prometheus "http://localhost:9090/targets"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
