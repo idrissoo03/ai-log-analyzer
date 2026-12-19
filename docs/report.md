@@ -57,4 +57,6 @@ deploys it to a temporary kind cluster; access is through `kubectl port-forward`
 ![Jaeger trace](evidence/jaeger.png)
 
 ## Lessons learned
-TODO (to be written by me).
+- Lesson 1: merging a PR only changes its target branch.
+- Lesson 2: the fix returns only the position and reason of an error, never the input.
+- Lesson 3: the trace check now looks for llm_call, but screenshots still need to be looked at.
