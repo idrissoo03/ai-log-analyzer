@@ -50,8 +50,8 @@ jobs:
           sleep 15
           curl -fsS localhost:8000/metrics > evidence/metrics.txt
           docker compose logs --no-log-prefix api | tail -n 50 > evidence/sample-logs.txt
-          curl -fsS "localhost:16686/api/traces?service=log-analyzer&limit=5" > evidence/traces.json
-          grep -q llm_call evidence/traces.json
+          curl -fsS "localhost:16686/api/v3/operations?service=log-analyzer" > evidence/jaeger-operations.json
+          grep -q llm_call evidence/jaeger-operations.json
           docker images > evidence/images.txt
           shot() { timeout 90 google-chrome --headless=new --window-size=1600,1200 --virtual-time-budget=20000 --screenshot="evidence/$1.png" "$2" || true; }
           shot grafana "http://localhost:3000/d/log-analyzer?kiosk&from=now-5m&to=now"
