@@ -41,5 +41,6 @@ async def observe(request, call_next):  # size limit, span, JSON log line and me
         LATENCY.labels(path).observe(seconds := time.perf_counter() - start)
         REQUESTS.labels(path, response.status_code).inc()
         log.info("request", method=request.method, path=path, status=response.status_code, ms=round(seconds * 1000, 1))
-        response.headers.update({"X-Request-ID": request_id, "X-Content-Type-Options": "nosniff"})
+        response.headers.update({"X-Request-ID": request_id, "X-Content-Type-Options": "nosniff",
+                                 "Cross-Origin-Resource-Policy": "same-origin", "Cache-Control": "no-store"})
         return response

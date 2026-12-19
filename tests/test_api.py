@@ -121,3 +121,8 @@ def test_llm_failure_is_counted(monkeypatch):
     before = llm.LLM_FAILURES._value.get()
     client.post("/analyze", json=[LINE])
     assert llm.LLM_FAILURES._value.get() == before + 1
+
+
+def test_security_headers():
+    headers = client.get("/health").headers
+    assert headers["cross-origin-resource-policy"] == "same-origin" and headers["cache-control"] == "no-store"
