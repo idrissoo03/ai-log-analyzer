@@ -5,8 +5,16 @@ Local run on 2026-12-19 with the `p/python`, `p/dockerfile`, `p/kubernetes` and 
 **0 findings** (180 rules, 15 files). CI repeats it on every pull request and fails on any finding.
 
 ## DAST: OWASP ZAP
-Not run yet. ZAP runs in CI against the container and the kind deployment; the reports are in the
-`ci-evidence` and `deployed-evidence` artifacts. Record each finding here with "fixed" or the justification.
+API scan of the running container in CI, 2026-12-19. No High or Medium risk alerts.
+
+| Finding | Risk | Decision |
+|---|---|---|
+| Cross-Origin-Resource-Policy header missing (90004) | Low | Fixed: `same-origin` on every response |
+| Storable and cacheable content (10049) | Informational | Fixed: `Cache-Control: no-store` |
+| Client error response code (100000) | Informational | Accepted: ZAP requests paths that do not exist, so 404 is correct |
+
+The reports are in the `ci-evidence` artifact. The same scan also runs against the kind deployment
+(`deployed-evidence` artifact) after a merge to main.
 
 ## Issues found by our own testing
 | Issue | Fix |
