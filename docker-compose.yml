@@ -8,6 +8,8 @@ services:
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_TIMEOUT: ${LLM_TIMEOUT:-10}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: log-analyzer
   prometheus:
     image: prom/prometheus:v3.17.0
     ports: ["127.0.0.1:9090:9090"]
@@ -20,3 +22,8 @@ services:
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
+    environment:
+      JAEGER_LISTEN_HOST: 0.0.0.0

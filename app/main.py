@@ -28,8 +28,8 @@ def metrics():
 
 @app.post("/analyze")
 async def analyze(logs: Annotated[list[Line], Body(min_length=1, max_length=MAX_LINES)]):
-    errors = analyzer.parse(logs)
-    incidents = analyzer.categorize(errors)
+    errors = telemetry.tracer.start_as_current_span("parse")(analyzer.parse)(logs)
+    incidents = telemetry.tracer.start_as_current_span("categorize")(analyzer.categorize)(errors)
     for incident in incidents:
         telemetry.INCIDENTS.labels(incident["category"]).inc()
     top = incidents[:MAX_LLM_CALLS]  # caps cost and time; the rest get null fields
