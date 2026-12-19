@@ -47,5 +47,14 @@ deploys it to a temporary kind cluster; access is through `kubectl port-forward`
 - Problems found by testing and fixed: shortened IPv6 addresses were not masked, and invalid Unicode caused
   a 500 error that wrote the submitted line into the server log.
 
+- On pull requests, CI built the image, ran the Compose stack, smoke-tested it and confirmed a non-root
+  user. 50 tests passed and the application code is 149 lines.
+- Semgrep reported no findings. ZAP reported no High or Medium risks; the one Low finding was fixed.
+- The first CI run failed because Jaeger 2 no longer serves the old trace search address; fixed.
+
+![Grafana dashboard](evidence/grafana.png)
+
+![Jaeger trace](evidence/jaeger.png)
+
 ## Lessons learned
 TODO (to be written by me).

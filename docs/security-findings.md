@@ -11,6 +11,7 @@ API scan of the running container in CI, 2026-12-19. No High or Medium risk aler
 |---|---|---|
 | Cross-Origin-Resource-Policy header missing (90004) | Low | Fixed: `same-origin` on every response |
 | Storable and cacheable content (10049) | Informational | Fixed: `Cache-Control: no-store` |
+| Non-storable content (rescan after the fix) | Informational | Expected: caused by `no-store` |
 | Client error response code (100000) | Informational | Accepted: ZAP requests paths that do not exist, so 404 is correct |
 
 The reports are in the `ci-evidence` artifact. The same scan also runs against the kind deployment
