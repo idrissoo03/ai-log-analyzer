@@ -1,0 +1,68 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/idrissoo03/ai-log-analyzer
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and push the image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+      - name: Deploy the published image to kind
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker pull "$IMAGE:$GITHUB_SHA"
+          kind load docker-image "$IMAGE:$GITHUB_SHA" --name chart-testing
+          kubectl create secret generic log-analyzer-secret --from-literal=LLM_API_KEY=not-used-in-mock-mode
+          sed -i "s|$IMAGE:latest|$IMAGE:$GITHUB_SHA|" k8s/deployment.yaml
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/log-analyzer --timeout=180s
+      - name: Smoke test and DAST on the deployed service
+        run: |
+          kubectl port-forward service/log-analyzer 8000:8000 >/dev/null &
+          bash scripts/smoke_test.sh
+          bash scripts/zap_scan.sh
+      - name: Collect Kubernetes evidence
+        if: always()
+        run: |
+          mkdir -p evidence
+          kubectl get deployment,pods,service,configmap,secret -o wide > evidence/kubectl-get.txt || true
+          kubectl describe deployment log-analyzer > evidence/deployment.txt || true
+          kubectl logs deployment/log-analyzer --tail=30 > evidence/pod-logs.txt || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployed-evidence
+          path: |
+            zap/
+            evidence/
