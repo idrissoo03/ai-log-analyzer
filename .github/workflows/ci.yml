@@ -1,0 +1,71 @@
+name: CI
+on:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q
+      - name: Application code stays under 150 lines
+        run: |
+          lines=$(cat app/*.py | wc -l); echo "$lines lines"; test "$lines" -lt 150
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pipx install semgrep
+      - run: >
+          semgrep scan --metrics=off --error --json-output=semgrep.json
+          --config p/python --config p/dockerfile --config p/kubernetes --config p/github-actions
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sast-report
+          path: semgrep.json
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose up -d --build --wait
+      - run: bash scripts/smoke_test.sh
+      - name: Container runs as non-root
+        run: test "$(docker compose exec -T api id -u)" != "0"
+      - name: DAST (ZAP)
+        run: bash scripts/zap_scan.sh
+      - name: Collect observability evidence
+        run: |
+          mkdir evidence
+          for i in $(seq 20); do bash scripts/smoke_test.sh >/dev/null; sleep 1; done
+          sleep 15
+          curl -fsS localhost:8000/metrics > evidence/metrics.txt
+          docker compose logs --no-log-prefix api | tail -n 100 > evidence/sample-logs.txt
+          bash scripts/smoke_test.sh >/dev/null; sleep 8
+          docker compose logs --no-log-prefix api | tail -n 100 > evidence/sample-logs.txt
+          curl -fsS "localhost:16686/api/v3/operations?service=log-analyzer" > evidence/jaeger-operations.json
+          grep -q llm_call evidence/jaeger-operations.json
+          docker images > evidence/images.txt
+          shot() { timeout 90 google-chrome --headless=new --window-size=1600,1200 --virtual-time-budget=20000 --screenshot="evidence/$1.png" "$2" || true; }
+          shot grafana "http://localhost:3000/d/log-analyzer?kiosk&from=now-5m&to=now"
+          id=$(grep '"/analyze", "status": 200' evidence/sample-logs.txt | tail -n 1 | sed -E 's/.*"trace_id": "([0-9a-f]+)".*/\1/')
+          shot jaeger "http://localhost:16686/trace/$id"
+          shot prometheus "http://localhost:9090/targets"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-evidence
+          path: |
+            zap/
+            evidence/
+      - if: failure()
+        run: docker compose logs

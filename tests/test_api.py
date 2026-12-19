@@ -100,3 +100,29 @@ def test_only_the_most_frequent_incidents_call_the_llm():
 def test_rejected_input_is_not_echoed(body):
     response = client.post("/analyze", content=body, headers={"Content-Type": "application/json"})
     assert response.status_code == 422 and "secret-value" not in response.text
+
+
+def test_metrics_count_requests_and_incidents():
+    client.post("/analyze", json=[LINE])
+    text = client.get("/metrics").text
+    assert 'http_requests_total{path="/analyze",status="200"}' in text
+    assert 'incidents_total{category="database"}' in text and "llm_seconds_count" in text
+
+
+def test_logs_are_json_with_ids_and_without_log_content(capsys):
+    response = client.post("/analyze", json=["ERROR secret-marker"])
+    entry = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert entry["request_id"] == response.headers["X-Request-ID"] and len(entry["trace_id"]) == 32
+    assert "secret-marker" not in json.dumps(entry)
+
+
+def test_llm_failure_is_counted(monkeypatch):
+    use_fake_llm(monkeypatch, lambda request: httpx.Response(500))
+    before = llm.LLM_FAILURES._value.get()
+    client.post("/analyze", json=[LINE])
+    assert llm.LLM_FAILURES._value.get() == before + 1
+
+
+def test_security_headers():
+    headers = client.get("/health").headers
+    assert headers["cross-origin-resource-policy"] == "same-origin" and headers["cache-control"] == "no-store"
