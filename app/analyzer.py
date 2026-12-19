@@ -24,7 +24,6 @@ MASKS = [  # repeats are bounded or behind a lookbehind, so a hostile line canno
     (rf"(?<![\w:])(({H}:){{7}}{H}|({H}:){{1,6}}(:{H}){{1,6}}|"  # full and shortened IPv6
      rf"::{H}(:{H}){{0,6}}|({H}:){{1,7}}:)(?![\w:])", "<ip>"),
 ]
-
 def parse(lines):  # keep ERROR/CRITICAL lines; drop timestamps so repeats are identical
     return [TIMESTAMP.sub("", line.strip()) for line in lines if LEVEL.search(line)]
 
